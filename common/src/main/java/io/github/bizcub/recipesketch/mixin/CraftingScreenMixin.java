@@ -56,7 +56,7 @@ abstract class CraftingScreenMixin extends AbstractRecipeBookScreen<CraftingMenu
                 recipeSketch$lastX = event.x();
                 recipeSketch$lastY = event.y();
                 setFocused(null);
-                ((RecipeBookScreenAccessor) this).recipeSketch$getRecipeBook().slotClicked(menu.getInputGridSlots().get(cell));
+                ((RecipeBookScreenAccessor) this).recipeSketch$getRecipeBook().slotClicked(getHoveredSlot());
                 return true;
             }
             if (recipeSketch$isOver(menu.getResultSlot(), event.x(), event.y()) && !recipeSketch$drawing
@@ -171,17 +171,27 @@ abstract class CraftingScreenMixin extends AbstractRecipeBookScreen<CraftingMenu
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        if (recipeSketch$choices.isOpen() && recipeSketch$canDraw()) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
+        if (!recipeSketch$canDraw()) {
+            return;
+        }
+        if (recipeSketch$choices.isOpen()) {
             graphics.nextStratum();
-            recipeSketch$choices.render(graphics, font, mouseX, mouseY, partialTick);
+            recipeSketch$choices.render(graphics, font);
+        } else if (!recipeSketch$drawing) {
+            RecipeSketch.Match match = recipeSketch$sketch.selected();
+            int mouseX = graphics.mouseX();
+            int mouseY = graphics.mouseY();
+            if (match != null && recipeSketch$isOver(menu.getResultSlot(), mouseX, mouseY)) {
+                graphics.setTooltipForNextFrame(font, match.result(), mouseX, mouseY);
+            }
         }
     }
 
     @Override
-    protected void extractSlots(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        super.extractSlots(graphics, mouseX, mouseY);
+    protected void extractSlots(GuiGraphicsExtractor graphics) {
+        super.extractSlots(graphics);
         if (recipeSketch$sketch.isEmpty() || !recipeSketch$canDraw()) {
             return;
         }
@@ -190,8 +200,10 @@ abstract class CraftingScreenMixin extends AbstractRecipeBookScreen<CraftingMenu
         for (int index = 0; index < slots.size(); index++) {
             if (recipeSketch$sketch.hasCell(index)) {
                 Slot slot = slots.get(index);
-                graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, 0x80329980);
-                graphics.outline(slot.x, slot.y, 16, 16, 0xFF66EACA);
+                int x = leftPos + slot.x;
+                int y = topPos + slot.y;
+                graphics.fill(x, y, x + 16, y + 16, 0x80329980);
+                graphics.outline(x, y, 16, 16, 0xFF66EACA);
             }
         }
         if (recipeSketch$drawing) {
@@ -199,34 +211,21 @@ abstract class CraftingScreenMixin extends AbstractRecipeBookScreen<CraftingMenu
         }
 
         Slot result = menu.getResultSlot();
+        int x = leftPos + result.x;
+        int y = topPos + result.y;
         RecipeSketch.Match match = recipeSketch$sketch.selected();
         if (match == null) {
             Component noMatch = Component.translatable("recipe_sketch.no_match");
-            graphics.text(font, noMatch, result.x + 8 - font.width(noMatch) / 2, result.y + 23, 0xFF474747, false);
+            graphics.text(font, noMatch, x + 8 - font.width(noMatch) / 2, y + 23, 0xFF474747, false);
             return;
         }
-        graphics.outline(result.x - 2, result.y - 2, 20, 20, 0xFF329980);
-        graphics.fakeItem(match.result(), result.x, result.y);
-        graphics.itemDecorations(font, match.result(), result.x, result.y);
+
+        graphics.outline(x - 2, y - 2, 20, 20, 0xFF329980);
+        graphics.fakeItem(match.result(), x, y);
+        graphics.itemDecorations(font, match.result(), x, y);
         if (recipeSketch$sketch.matchCount() > 1) {
             String count = recipeSketch$sketch.selectionNumber() + " / " + recipeSketch$sketch.matchCount();
-            graphics.text(font, count, result.x + 8 - font.width(count) / 2, result.y + 23, 0xFF474747, false);
-        }
-    }
-
-    @Override
-    protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        if (recipeSketch$choices.isOpen()) {
-            return;
-        }
-        super.extractTooltip(graphics, mouseX, mouseY);
-        if (!recipeSketch$canDraw() || recipeSketch$drawing) {
-            return;
-        }
-
-        RecipeSketch.Match match = recipeSketch$sketch.selected();
-        if (match != null && recipeSketch$isOver(menu.getResultSlot(), mouseX, mouseY)) {
-            graphics.setTooltipForNextFrame(font, match.result(), mouseX, mouseY);
+            graphics.text(font, count, x + 8 - font.width(count) / 2, y + 23, 0xFF474747, false);
         }
     }
 
@@ -249,10 +248,10 @@ abstract class CraftingScreenMixin extends AbstractRecipeBookScreen<CraftingMenu
 
     @Unique
     private boolean recipeSketch$canDraw() {
-        RecipeBookScreenAccessor bookScreen = (RecipeBookScreenAccessor) this;
+        RecipeBookComponent<?> book = ((RecipeBookScreenAccessor) this).recipeSketch$getRecipeBook();
         return minecraft.player != null && minecraft.player.containerMenu == menu && minecraft.gameMode != null
                 && !minecraft.gameMode.isSpectator()
-                && !(bookScreen.recipeSketch$isWidthTooNarrow() && bookScreen.recipeSketch$getRecipeBook().isVisible())
+                && !(book.isWidthTooNarrow() && book.isVisible())
                 && menu.getCarried().isEmpty() && !menu.getResultSlot().hasItem()
                 && menu.getInputGridSlots().stream().noneMatch(Slot::hasItem);
     }

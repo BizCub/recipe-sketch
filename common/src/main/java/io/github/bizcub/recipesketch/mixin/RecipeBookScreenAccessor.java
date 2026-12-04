@@ -9,7 +9,4 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface RecipeBookScreenAccessor {
     @Accessor("recipeBookComponent")
     RecipeBookComponent<?> recipeSketch$getRecipeBook();
-
-    @Accessor("widthTooNarrow")
-    boolean recipeSketch$isWidthTooNarrow();
 }

@@ -3,7 +3,10 @@ package io.github.bizcub.recipesketch;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.recipebook.OverlayRecipeComponent;
+import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
+import net.minecraft.client.gui.screens.recipebook.RecipeButton;
 import net.minecraft.client.gui.screens.recipebook.RecipeCollection;
+import net.minecraft.client.gui.screens.recipebook.SlotSelectTime;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Util;
@@ -18,7 +21,10 @@ public final class RecipeChoices {
     private static final int TILE_STEP = 25;
     private static final int PAGE_SIZE = 16;
 
-    private final OverlayRecipeComponent overlay = new OverlayRecipeComponent(() -> (int) (Util.getMillis() / 1500), false);
+    private final SlotSelectTime slotSelectTime = () -> (int) (Util.getMillis() / 1500);
+    private RecipeDisplayId clickedRecipe;
+    private final RecipeBookComponent.RecipePlacer recipePlacer = (collection, id, craftAll) -> clickedRecipe = id;
+    private final OverlayRecipeComponent overlay = new OverlayRecipeComponent(slotSelectTime, false, recipePlacer);
     private List<RecipeSketch.Match> matches = List.of();
     private List<RecipeSketch.Match> visibleMatches = List.of();
     private int anchorX;
@@ -56,7 +62,9 @@ public final class RecipeChoices {
     }
 
     public RecipeDisplayId click(MouseButtonEvent event, boolean doubleClick) {
-        return overlay.mouseClicked(event, doubleClick) ? overlay.getLastRecipeClicked() : null;
+        clickedRecipe = null;
+        overlay.mouseClicked(event, doubleClick);
+        return clickedRecipe;
     }
 
     public void scroll(LocalPlayer player, int direction) {
@@ -67,8 +75,10 @@ public final class RecipeChoices {
         }
     }
 
-    public void render(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY, float partialTick) {
-        overlay.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void render(GuiGraphicsExtractor graphics, Font font) {
+        overlay.extractRenderState(graphics);
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         if (pageCount() > 1) {
             String counter = (page + 1) + " / " + pageCount();
             int center = x + panelWidth / 2;
@@ -77,7 +87,7 @@ public final class RecipeChoices {
         }
         for (int index = 0; index < visibleMatches.size(); index++) {
             int tileX = x + 4 + index % COLUMNS * TILE_STEP;
-            int tileY = y + 5 + index / COLUMNS * TILE_STEP;
+            int tileY = y + 4 + index / COLUMNS * TILE_STEP;
             if (mouseX >= tileX && mouseX < tileX + 24 && mouseY >= tileY && mouseY < tileY + 24) {
                 graphics.setTooltipForNextFrame(font, visibleMatches.get(index).result(), mouseX, mouseY);
                 break;
@@ -102,9 +112,15 @@ public final class RecipeChoices {
         panelHeight = Math.ceilDiv(visibleMatches.size(), COLUMNS) * TILE_STEP + 8;
         int footerHeight = pageCount() > 1 ? 10 : 0;
         x = Math.clamp(anchorX - 4, 0, Math.max(0, screenWidth - panelWidth));
-        y = Math.clamp(anchorY - 5, 0, Math.max(0, screenHeight - panelHeight - footerHeight));
-        overlay.init(collection, SlotDisplayContext.fromLevel(player.level()), true,
-                x, y, x + panelWidth, y + 50, TILE_STEP);
+        y = Math.clamp(anchorY - 4, 0, Math.max(0, screenHeight - panelHeight - footerHeight));
+        RecipeButton opener = new RecipeButton(slotSelectTime, recipePlacer, button -> false) {
+            @Override
+            public RecipeCollection getCollection() {
+                return collection;
+            }
+        };
+        opener.setPosition(x, y);
+        overlay.init(opener, SlotDisplayContext.fromLevel(player.level()), true, x + panelWidth, y + 50);
     }
 
     private int pageCount() {

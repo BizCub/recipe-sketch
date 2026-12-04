@@ -4,9 +4,8 @@ multiloader {
 
     configureLoaders {
         if (isFabric) {
-            addDependency(dependency = "net.fabricmc:fabric-loader:0.20.1")
             addDependency(
-                dependency = "net.fabricmc.fabric-api:fabric-api:0.166.2+26.3",
+                dependency = "net.fabricmc.fabric-api:fabric-api:${getDep("fabric-api")}",
                 isPublishDepEnabled = true,
                 isPublishDepRequired = true
             )
