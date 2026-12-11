@@ -1,4 +1,4 @@
-package io.github.bizcub.recipesketch.platform;
+package io.github.bizcub.recipesketch.neoforge;
 
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
